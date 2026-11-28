@@ -81,6 +81,8 @@ export class Sound {
   private effectInstances = new Map<string,HTMLAudioElement[]>()
   private effectLast = new Map<string,number>()
   private preparedEffects = new Map<string,HTMLAudioElement>()
+  private standSuspense?: {dispose:()=>void}
+
 
   constructor(private mix: Mix) {}
 
@@ -277,8 +279,50 @@ export class Sound {
     for (const player of this.dialogue.keys()) this.stopCharacterVoice(player)
   }
 
+  startStandSuspense(elapsedMs:number) {
+    this.stopStandSuspense()
+    const context = this.context
+    const src = effectSource('last-stand-suspense')
+    if (!context || !src) return
+    const clip = this.preparedEffects.get('last-stand-suspense') ?? new Audio(src)
+    this.preparedEffects.delete('last-stand-suspense')
+    const gain = context.createGain()
+    const source = context.createMediaElementSource(clip)
+    gain.gain.value = .43
+    source.connect(gain).connect(this.buses.get('effects') ?? this.master!)
+    const listeners = new AbortController()
+    const started = performance.now()
+    const session = {dispose:()=>{
+      listeners.abort()
+      clip.pause()
+      clip.removeAttribute('src')
+      clip.load()
+      source.disconnect()
+      gain.disconnect()
+    }}
+    this.standSuspense = session
+    const finish = () => { if (this.standSuspense===session) this.stopStandSuspense() }
+    const begin = () => {
+      if (this.standSuspense!==session) return
+      const offset = Math.max(0,(elapsedMs+performance.now()-started)/1000)
+      if (offset>=clip.duration) { finish(); return }
+      clip.currentTime = offset
+      void clip.play().catch(finish)
+    }
+    clip.addEventListener('ended',finish,{once:true,signal:listeners.signal})
+    clip.addEventListener('error',finish,{once:true,signal:listeners.signal})
+    if (clip.readyState>=1) begin()
+    else clip.addEventListener('loadedmetadata',begin,{once:true,signal:listeners.signal})
+  }
+
+  stopStandSuspense() {
+    const session = this.standSuspense
+    this.standSuspense = undefined
+    session?.dispose()
+  }
+
   prepareBattleEffects() {
-    for (const name of BATTLE_EFFECTS) {
+    for (const name of [...BATTLE_EFFECTS,'last-stand-suspense']) {
       const src = effectSource(name)
       if (!src || this.preparedEffects.has(name)) continue
       const clip = new Audio(src)

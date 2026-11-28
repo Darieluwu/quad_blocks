@@ -22,6 +22,13 @@ export class LastStandView {
   private eventId = 0
   private stage = -1
   private wheels:HTMLElement[] = []
+  private suspenseActive = false
+
+  dispose() {
+    if (!this.suspenseActive) return
+    this.suspenseActive = false
+    this.audio.stopStandSuspense()
+  }
 
   constructor(private root:HTMLElement, private audio:Sound, private roster:Match['roster'],
     private characters:readonly CharacterId[],private rejoin:boolean) {}
@@ -30,16 +37,18 @@ export class LastStandView {
     const event = match.stand?.event
     this.root.hidden = !match.standPaused || !connected
     if (!event || !match.standPaused) {
+      this.dispose()
       if (event) { this.eventId = event.id; this.stage = 4 }
       this.rejoin = false
       return
     }
-    if (!connected) return
+    if (!connected) { this.dispose(); return }
     const stage = standStage(elapsed)
     const lang = standLanguage()
     const copy = lastStandCopy(lang)
     const prizes:readonly Prize[] = event.kind==='single' ? LAST_STAND_PRIZES : DOUBLE_STAND_PRIZES
     if (this.eventId!==event.id) {
+      this.dispose()
       this.eventId = event.id
       this.stage = this.rejoin ? stage : stage-1
       this.rejoin = false
@@ -66,6 +75,10 @@ export class LastStandView {
       const gradient = wheelColors.map((color,i)=>`${color} ${i*60}deg ${(i+1)*60}deg`).join(',')
       this.wheels = Array.from(this.root.querySelectorAll('.stand-wheel'))
       for (const wheel of this.wheels) wheel.style.background = `conic-gradient(from -30deg,${gradient})`
+    }
+    if (!this.suspenseActive && elapsed<STAND.presentation) {
+      this.suspenseActive = true
+      this.audio.startStandSuspense(elapsed)
     }
     if (stage>this.stage) {
       this.stage = stage

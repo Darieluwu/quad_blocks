@@ -212,6 +212,7 @@ function go(next: Page) {
   if (page === 'game') {
     battleIntro?.dispose()
     battleIntro = null
+    lastStandView?.dispose()
     lastStandView = null
     match = null; arena = null; inputs.clear()
   }
@@ -294,6 +295,7 @@ function mountGame(current: Match, initialCountdown:number, presentation:number,
     <div class="match-footer"><span>${online?'Sala privada':`Semilla <b>${escape(seed)}</b>`}</span><span id="metrics"></span>
       ${online?'<span id="online-metrics" aria-live="polite"></span>':''}<span>${online?'Reglas competitivas':escape(settings.profile)} · ${modeName(mode)}</span></div></main>`
   const arenaRoot = app.querySelector<HTMLElement>('#arena')!
+  lastStandView?.dispose()
   lastStandView = current.stand ? new LastStandView(app.querySelector<HTMLElement>('.stand-overlay')!,audio,roster,matchCharacters,rejoin) : null
   arena = mountArena(arenaRoot,roster,current instanceof BlitzMatch,matchCharacters,settings.characterOptions.attackAnimations)
   arena.draw(current,displaySlots())
@@ -478,7 +480,8 @@ function receiveOnline(message: ServerMessage) {
         if (page==='game') { audio.stopCharacterVoices(); lobbyPadPrior = [] }
         battleIntro?.dispose()
         battleIntro = null
-        lastStandView = null
+        lastStandView?.dispose()
+    lastStandView = null
         match = arena = null
         onlineNames = null
         page = 'online'

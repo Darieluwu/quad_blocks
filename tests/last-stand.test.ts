@@ -529,17 +529,23 @@ it('emite una sola secuencia sonora para las dos ruedas y omite fases anteriores
   vi.stubGlobal('navigator',{language:'es-CL'})
   try {
     const root = {dataset:{},querySelectorAll:()=>[{style:{}},{style:{}}]} as unknown as HTMLElement
-    const sound = {playEffect:vi.fn()}
+    const sound = {playEffect:vi.fn(),startStandSuspense:vi.fn(),stopStandSuspense:vi.fn()}
     const match = make()
     ko(match,1,3)
     match.tick()
     const view = new LastStandView(root,sound as unknown as Sound,roster,['volt','nix','pix','blaze'],false)
     for (const ms of [0,0,150,150,600,600,700,3100,3100,3200]) view.draw(match,true,ms,true)
     expect(sound.playEffect.mock.calls.flat()).toEqual(['last-stand-alert','double-last-stand-start','last-stand-spin','double-last-stand-reveal'])
+    expect(sound.startStandSuspense.mock.calls).toEqual([[0]])
+    view.dispose()
+    expect(sound.stopStandSuspense).toHaveBeenCalledOnce()
     sound.playEffect.mockClear()
     const rejoin = new LastStandView(root,sound as unknown as Sound,roster,['volt','nix','pix','blaze'],true)
     rejoin.draw(match,false,600,true)
     rejoin.draw(match,false,3100,true)
+    expect(sound.startStandSuspense.mock.calls).toEqual([[0],[600]])
+    rejoin.draw(match,false,3100,false)
+    expect(sound.stopStandSuspense).toHaveBeenCalledTimes(2)
     expect(sound.playEffect.mock.calls.flat()).toEqual(['double-last-stand-reveal'])
   } finally { vi.unstubAllGlobals() }
 })
@@ -578,7 +584,7 @@ it('emite la alerta una vez en Last Stand normal y no repite el inicio al recone
   vi.stubGlobal('navigator',{language:'es-CL'})
   try {
     const root = {dataset:{},querySelectorAll:()=>[{style:{}}]} as unknown as HTMLElement
-    const sound = {playEffect:vi.fn()}
+    const sound = {playEffect:vi.fn(),startStandSuspense:vi.fn(),stopStandSuspense:vi.fn()}
     const match = make()
     ko(match,1)
     advance(match,STAND.window+1)
