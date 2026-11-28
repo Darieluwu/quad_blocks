@@ -69,6 +69,8 @@ export class LastStandView {
     }
     if (stage>this.stage) {
       this.stage = stage
+      // Shared opening alert: once per event, never per wheel or on reconnect.
+      if (stage===0) this.audio.playEffect('last-stand-alert')
       const effect = soundStages[event.kind][stage]
       if (effect) this.audio.playEffect(effect)
     }

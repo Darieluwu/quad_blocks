@@ -535,7 +535,7 @@ it('emite una sola secuencia sonora para las dos ruedas y omite fases anteriores
     match.tick()
     const view = new LastStandView(root,sound as unknown as Sound,roster,['volt','nix','pix','blaze'],false)
     for (const ms of [0,0,150,150,600,600,700,3100,3100,3200]) view.draw(match,true,ms,true)
-    expect(sound.playEffect.mock.calls.flat()).toEqual(['double-last-stand-start','last-stand-spin','double-last-stand-reveal'])
+    expect(sound.playEffect.mock.calls.flat()).toEqual(['last-stand-alert','double-last-stand-start','last-stand-spin','double-last-stand-reveal'])
     sound.playEffect.mockClear()
     const rejoin = new LastStandView(root,sound as unknown as Sound,roster,['volt','nix','pix','blaze'],true)
     rejoin.draw(match,false,600,true)
@@ -570,4 +570,26 @@ describe('Last Stand V2 presentation copy',()=>{
     expect(STAND.exitAt-STAND.revealAt).toBe(3000)
     expect(STAND.presentation-STAND.exitAt).toBe(250)
   })
+})
+
+
+it('emite la alerta una vez en Last Stand normal y no repite el inicio al reconectar',()=>{
+  vi.stubGlobal('document',{documentElement:{lang:'es'}})
+  vi.stubGlobal('navigator',{language:'es-CL'})
+  try {
+    const root = {dataset:{},querySelectorAll:()=>[{style:{}}]} as unknown as HTMLElement
+    const sound = {playEffect:vi.fn()}
+    const match = make()
+    ko(match,1)
+    advance(match,STAND.window+1)
+    expect(match.standPaused).toBe(true)
+    const view = new LastStandView(root,sound as unknown as Sound,roster,['volt','nix','pix','blaze'],false)
+    for (const ms of [0,0,STAND.bannerAt,STAND.spinAt,STAND.spinAt,STAND.revealAt,STAND.revealAt,STAND.exitAt]) view.draw(match,false,ms,true)
+    expect(sound.playEffect.mock.calls.flat()).toEqual(['last-stand-alert','last-stand-start','last-stand-spin','last-stand-reveal'])
+    sound.playEffect.mockClear()
+    const rejoin = new LastStandView(root,sound as unknown as Sound,roster,['volt','nix','pix','blaze'],true)
+    rejoin.draw(match,false,0,true)
+    rejoin.draw(match,false,STAND.spinAt,true)
+    expect(sound.playEffect.mock.calls.flat()).toEqual(['last-stand-spin'])
+  } finally { vi.unstubAllGlobals() }
 })
