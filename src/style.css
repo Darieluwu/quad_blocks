@@ -293,7 +293,7 @@ dd { margin:0; overflow-wrap:anywhere }
 .combat-hud .target { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:clamp(13px,.86vw,17px) }
 .attackers { min-width:0; display:flex; align-items:center; gap:4px; color:#abb7cd; white-space:nowrap; overflow:hidden }
 .attacker { flex:none; padding:3px 4px; border:1px solid color-mix(in srgb,var(--attacker) 65%,#253047); border-radius:4px; color:var(--attacker); background:color-mix(in srgb,var(--attacker) 12%,#0c1321); font:800 clamp(9px,.64vw,13px) Consolas,monospace }
-.player-body { display:grid; grid-template-columns:minmax(26px,1fr) minmax(0,5fr) minmax(26px,1fr); gap:5px }
+.player-body { --next-rail:1.55fr; display:grid; grid-template-columns:minmax(26px,.95fr) minmax(0,4.6fr) minmax(38px,var(--next-rail)); gap:5px }
 .well { position:relative; border:1px solid #334158; border-radius:3px; overflow:hidden; background:#0d121d }
 .board { display:block; width:100%; height:auto; aspect-ratio:5/12; image-rendering:pixelated }
 .forecast,.board-fx,.spawn-guide { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
@@ -318,9 +318,10 @@ dd { margin:0; overflow-wrap:anywhere }
 .game.game-blitz {
   --blitz-gap:clamp(42px,6vw,118px);
   --blitz-rail:clamp(16px,3vw,54px);
+  --blitz-next-rail:clamp(28px,4.6vw,84px);
   --blitz-portrait:clamp(50px,7.5svh,82px);
   --blitz-dialogue-space:var(--dialogue-slot-height,70px);
-  --blitz-card:min(calc((100svh - 138px - var(--blitz-portrait) - var(--blitz-dialogue-space))*5/12 + 2*var(--blitz-rail) + 28px),78%);
+  --blitz-card:min(calc((100svh - 138px - var(--blitz-portrait) - var(--blitz-dialogue-space))*5/12 + var(--blitz-rail) + var(--blitz-next-rail) + 28px),78%);
   width:calc(100% - 20px); margin:0 auto; padding:5px 0 4px;
 }
 .game-blitz #arena { isolation:isolate }
@@ -427,7 +428,7 @@ dd { margin:0; overflow-wrap:anywhere }
 .blitz-stack .player[data-featured="false"] .reserve-readout { display:flex; flex-wrap:wrap; gap:2px 8px; color:#b9c9e2;
   font:700 clamp(9px,.7vw,12px)/1.3 Consolas,monospace; margin-top:4px }
 .reserve-garbage { color:#ffc48d }
-.blitz-stack .player-body { grid-template-columns:var(--blitz-rail) minmax(0,1fr) var(--blitz-rail) }
+.blitz-stack .player-body { grid-template-columns:var(--blitz-rail) minmax(0,1fr) var(--blitz-next-rail) }
 .blitz-zone,.blitz-trash { margin-top:auto; height:30%; min-height:0; width:100%; display:grid; grid-template-rows:auto minmax(0,1fr) auto; justify-items:center; gap:4px; text-align:center }
 .blitz-player :is(.blitz-zone,.blitz-trash) > span { color:#d3def0; font-size:clamp(7px,.72vw,13px); letter-spacing:.03em }
 .blitz-trash .garbage,.blitz-zone .meter { width:min(55%,17px); height:100%; min-height:0; margin:0 }
@@ -714,7 +715,7 @@ dd { margin:0; overflow-wrap:anywhere }
   .mode { padding-top:22px }
 }
 @media (max-width:950px) {
-  .game.game-blitz { --blitz-card:min(calc((100svh - 132px - var(--blitz-portrait) - var(--blitz-dialogue-space))*5/12 + 2*var(--blitz-rail) + 24px),100%) }
+  .game.game-blitz { --blitz-card:min(calc((100svh - 132px - var(--blitz-portrait) - var(--blitz-dialogue-space))*5/12 + var(--blitz-rail) + var(--blitz-next-rail) + 24px),100%) }
   .blitz-team[data-side] { justify-items:center; grid-template-columns:minmax(0,var(--blitz-card)); justify-content:center;
     grid-template-rows:auto auto 1fr; grid-template-areas:"field" "reserve" "summary" }
   .blitz-team[data-side] :is(.blitz-summary,.player[data-featured="false"]) { justify-self:center }
@@ -752,7 +753,8 @@ dd { margin:0; overflow-wrap:anywhere }
   .game.game-blitz {
     --blitz-gap:clamp(36px,8vw,58px);
     --blitz-rail:clamp(10px,2.7vw,26px);
-    --blitz-card:min(calc((100svh - 133px - var(--blitz-portrait) - var(--blitz-dialogue-space))*5/12 + 2*var(--blitz-rail) + 18px),100%);
+    --blitz-next-rail:clamp(18px,4vw,38px);
+    --blitz-card:min(calc((100svh - 133px - var(--blitz-portrait) - var(--blitz-dialogue-space))*5/12 + var(--blitz-rail) + var(--blitz-next-rail) + 18px),100%);
     width:calc(100% - 10px);
   }
   .blitz-stack .player { padding:4px }
@@ -776,7 +778,7 @@ dd { margin:0; overflow-wrap:anywhere }
   .combat-hud .target,.combat-label,.attacker { font-size:8px }
   .attacker { padding:1px 2px }
   .player-tag { width:24px; height:21px; font-size:11px }
-  .player-body { grid-template-columns:minmax(11px,1fr) minmax(0,5fr) minmax(11px,1fr); gap:1px }
+  .player-body { grid-template-columns:minmax(11px,.9fr) minmax(0,4.6fr) minmax(18px,1.5fr); gap:1px }
   .rail { font-size:7px; gap:2px }
   .zone-label,.player-stats { font-size:8px; flex-wrap:wrap }
   .danger-label { display:none }

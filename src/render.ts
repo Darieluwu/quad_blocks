@@ -36,6 +36,8 @@ const ANIMATIONS: Record<string,string> = {
   zoneStart:'zone-in',zoneEnd:'zone-out',impact:'attack-in',receive:'attack-land',send:'attack-send',
 }
 const CELL = 26
+const NEXT_CELL = 22
+const NEXT_GAP = 10
 const by = <E extends HTMLElement>(root: ParentNode, selector: string) => root.querySelector<E>(selector)!
 function dialogueMarkupLabel(id:CharacterId,text:string) {
   const character=CHARACTERS[id]
@@ -77,7 +79,7 @@ function square(ctx: CanvasRenderingContext2D, x: number, y: number, size: numbe
   ctx.fillRect(x+size-4,y+4,2,size-8)
 }
 
-function preview(canvas: HTMLCanvasElement, kinds: Cell[], size = 12) {
+function preview(canvas: HTMLCanvasElement, kinds: Cell[], size = 12, gap = 10) {
   const ctx = canvas.getContext('2d')!
   ctx.clearRect(0,0,canvas.width,canvas.height)
   for (const [i,kind] of kinds.entries()) {
@@ -86,7 +88,7 @@ function preview(canvas: HTMLCanvasElement, kinds: Cell[], size = 12) {
     const left = Math.min(...shape.map(([x]) => x))
     const right = Math.max(...shape.map(([x]) => x))
     const offset = (canvas.width - (right-left+1)*size)/2
-    for (const [x,y] of shape) square(ctx,offset+(x-left)*size,8+i*(size*2+10)+y*size,size,PIECES[kind])
+    for (const [x,y] of shape) square(ctx,offset+(x-left)*size,8+i*(size*2+gap)+y*size,size,PIECES[kind])
   }
 }
 
@@ -124,7 +126,7 @@ export function mountArena(root: HTMLElement, roster: readonly Participant[], bl
           <div class="projection" hidden><strong></strong></div>
           <div class="board-fx" aria-hidden="true"><span class="zone-burst"></span></div><span class="impact" hidden></span>
           <div class="out">${blitz?'JUGADOR CAÍDO':'ELIMINADO'}</div></div>
-        <div class="rail"><span>NEXT</span><canvas class="next" width="64" height="210"></canvas><strong class="spawn-label" hidden></strong>
+        <div class="rail"><span>NEXT</span><canvas class="next" width="${NEXT_CELL*4+8}" height="${5*(NEXT_CELL*2+NEXT_GAP)+8}"></canvas><strong class="spawn-label" hidden></strong>
           ${blitz ? '<div class="blitz-zone"><span>SURGE</span><div class="meter"><div></div></div><div class="zone-label"><strong></strong></div></div>' : ''}</div>
       </div>
       ${blitz ? '<div class="blitz-stance" aria-label="Postura"><span>ATAQUE</span><b aria-hidden="true"></b><span>DEFENSA</span></div>' : '<div class="zone-label"><span>SURGE</span><strong></strong></div><div class="meter"><div></div></div>'}
@@ -813,7 +815,7 @@ class Arena {
       if (view.signature !== signature) {
         view.signature = signature
         preview(view.hold,[p.hold])
-        preview(view.next,p.next,16)
+        preview(view.next,p.next,NEXT_CELL,NEXT_GAP)
       }
       if (view.effect.textContent && match.now >= view.flashUntil) view.effect.textContent = ''
       if (!view.impact.hidden && (p.dead || match.now>=view.impactUntil)) view.impact.hidden = true
