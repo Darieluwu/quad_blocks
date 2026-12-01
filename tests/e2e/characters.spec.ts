@@ -2,15 +2,17 @@ import { openLobby } from './navigation'
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { defaultSlot } from '../../src/input'
+import { CHARACTER_IDS } from '../../src/characters/catalog'
 
 const subtitles = JSON.parse(readFileSync(new URL('../../src/characters/subtitles/es.json',import.meta.url),'utf8'))
 
 test('usa la maestra y el retrato de Volt tanto en una plaza humana como de IA',async ({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('quad-blocks-v1',JSON.stringify({controllers:[{}, {bot:true}]})))
   await page.goto('/')
   await openLobby(page,'versus')
   await page.getByRole('button',{name:'Personaje de J1'}).click()
   const picker = page.getByRole('dialog')
-  await expect(picker.locator('[data-picker-id]')).toHaveCount(6)
+  await expect(picker.locator('[data-picker-id]')).toHaveCount(CHARACTER_IDS.length)
   const preview = picker.locator('.arcade-master')
   await expect(preview).toHaveAttribute('src',/master-.*\.png$/)
   await expect.poll(()=>preview.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0)

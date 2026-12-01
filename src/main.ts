@@ -1412,7 +1412,7 @@ function presentCharacter(index:number,event:Match['players'][number]['events'][
       const variant = simpleAttackVariant.get(seat) ?? 0
       simpleAttackVariant.set(seat,variant===0?1:0)
       speak(id,variant===0?'simpleAttack1':'simpleAttack2',seat,(text,timed,state)=>{
-        view?.subtitle(index,text,timed,state==='ended',false)
+        view?.subtitle(index,text,timed,state==='ended',false,current)
       },1)
     }
   }
@@ -1427,7 +1427,7 @@ function presentCharacter(index:number,event:Match['players'][number]['events'][
     voice = variant===0 ? 'tetris' : 'tetris2'
   }
   speak(matchCharacters[seat],voice,seat,(text,timed,state)=>
-    view?.subtitle(index,text,timed,state==='ended',voice==='zoneFinish'),cue.priority)
+    view?.subtitle(index,text,timed,state==='ended',voice==='zoneFinish',current),cue.priority)
 }
 
 function playEvent(activeMatch: Match, i: number, event: Match['players'][number]['events'][number]) {

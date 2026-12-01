@@ -82,6 +82,11 @@ for (const preference of ['off','reduced'] as const) test(
     }
     const guestSlot = guest.locator('#arena [data-player="0"] .hud-portrait [data-character-id]')
     await expect(guestSlot).toHaveAttribute('data-character-id','pengu')
+    for (const [slot,id] of starts[0].characters!.entries()) {
+      const player = `#arena [data-player="${slot}"]`
+      await expect(page.locator(player)).toHaveAttribute('data-board-theme',id)
+      await expect(guest.locator(player)).toHaveAttribute('data-board-theme',id)
+    }
     const counters = [page,guest].map(client=>client.locator('#overlay strong'))
     for (const value of ['3','2','1','¡COMBATE!']) {
       await Promise.all(counters.map(counter=>expect(counter).toHaveText(value)))

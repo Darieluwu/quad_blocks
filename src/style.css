@@ -692,13 +692,13 @@ dd { margin:0; overflow-wrap:anywhere }
 .reduced :is(.rescue-alert,.rescue-mission .rescue-task,.zone-result.zone-reveal) { animation:none !important }
 .reduced .blitz-revived.arrive { animation:none }
 .reduced .result-card { animation:none }
-.reduced .board-fx,.reduced .projectile-layer { display:none }
+.reduced .board-fx { display:none }
 .reduced .zoned,.reduced .zoned .well,.reduced [data-danger="2"] .well { box-shadow:none }
 .reduced .overlay { backdrop-filter:none }
 @media (prefers-reduced-motion:reduce) {
   .flash,.well.hit { animation:none }
   .blitz-clock::before,.blitz-clock::after,:is(.blitz-clock strong,.blitz-stack .player,.blitz-entry,.blitz-stack .player-tag) { animation:none !important }
-  .board-fx,.projectile-layer { display:none }
+  .board-fx { display:none }
   .reserve-sweat { visibility:hidden }
   .rescue-break { display:none }
   :is(.rescue-alert,.rescue-mission .rescue-task,.zone-result.zone-reveal) { animation:none !important }

@@ -18,12 +18,10 @@ import { impactFeedback, portraitFeedback } from './characters/feedback'
 import './characters/hud-portrait.css'
 import type { GameEvent } from './engine/player'
 import { standHud } from './last-stand-view'
+import { boardBackground, boardThemeStyle, boardTile, CELL_COLORS as PIECES } from './characters/board-theme'
+import './characters/board-theme.css'
 
 export const COLORS = ['#ff5266','#59aaff','#58e39a','#be86fa']
-const PIECES: Record<Exclude<Cell,null>,string> = {
-  I:'#45d8ec',J:'#5783fc',L:'#ffad51',O:'#f5dc58',S:'#57da91',T:'#b27cfa',Z:'#f75d73',G:'#76869b',
-  zone:'#ffda78',foundation:'#784da5',
-}
 const WORDS: Record<string,string> = {
   single:'SINGLE',double:'DOUBLE',triple:'TRIPLE',quad:'TETRIS',mini:'T-SPIN MINI',tZero:'T-SPIN',
   tSingle:'T-SPIN SINGLE',tDouble:'T-SPIN DOUBLE',tTriple:'T-SPIN TRIPLE',
@@ -32,6 +30,8 @@ const WORDS: Record<string,string> = {
   blitzDown:'JUGADOR CAÍDO',blitzProtected:'BASURA CANCELADA',blitzGuard:'DEFENSA DE EQUIPO',
 }
 const PRIORITY: Record<string,number> = {perfect:5,zoneStart:6,zoneEnd:6,backToBack:1}
+const CLEAR_LINES: Record<string,number> = {single:1,double:2,triple:3,quad:4}
+const FULL_ROW = (1<<WIDTH)-1
 const ANIMATIONS: Record<string,string> = {
   zoneStart:'zone-in',zoneEnd:'zone-out',impact:'attack-in',receive:'attack-land',send:'attack-send',
 }
@@ -58,28 +58,7 @@ function attackShowcase(id:CharacterId) {
   return url ? `<div class="character-showcase ${id}-showcase" aria-hidden="true"><img class="character-cut-in ${id}-attack" src="${url}" alt="" draggable="false"></div>` : ''
 }
 
-function square(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, ghost = false) {
-  if (ghost) {
-    ctx.globalAlpha = 0.18
-    ctx.fillStyle = color
-    ctx.fillRect(x+2,y+2,size-4,size-4)
-    ctx.globalAlpha = 0.7
-    ctx.strokeStyle = color
-    ctx.strokeRect(x+2.5,y+2.5,size-5,size-5)
-    ctx.globalAlpha = 1
-    return
-  }
-  ctx.fillStyle = color
-  ctx.fillRect(x+1,y+1,size-2,size-2)
-  ctx.fillStyle = '#ffffff48'
-  ctx.fillRect(x+2,y+2,size-4,2)
-  ctx.fillRect(x+2,y+4,2,size-7)
-  ctx.fillStyle = '#00000039'
-  ctx.fillRect(x+3,y+size-4,size-5,2)
-  ctx.fillRect(x+size-4,y+4,2,size-8)
-}
-
-function preview(canvas: HTMLCanvasElement, kinds: Cell[], size = 12, gap = 10) {
+function preview(canvas: HTMLCanvasElement, id:CharacterId, kinds: Cell[], size = 12, gap = 10) {
   const ctx = canvas.getContext('2d')!
   ctx.clearRect(0,0,canvas.width,canvas.height)
   for (const [i,kind] of kinds.entries()) {
@@ -88,16 +67,16 @@ function preview(canvas: HTMLCanvasElement, kinds: Cell[], size = 12, gap = 10) 
     const left = Math.min(...shape.map(([x]) => x))
     const right = Math.max(...shape.map(([x]) => x))
     const offset = (canvas.width - (right-left+1)*size)/2
-    for (const [x,y] of shape) square(ctx,offset+(x-left)*size,8+i*(size*2+gap)+y*size,size,PIECES[kind])
+    for (const [x,y] of shape) boardTile(ctx,id,kind,offset+(x-left)*size,8+i*(size*2+gap)+y*size,size)
   }
 }
 
 export function mountArena(root: HTMLElement, roster: readonly Participant[], blitz = false, characters = uniqueCharacters(null), attackAnimations = true) {
   const card = ({slot,level,team}:Participant) => {
     const id = characters[slot]
-    const {name,colors} = CHARACTERS[id]
+    const {name} = CHARACTERS[id]
     return `
-    <article class="player${blitz?' blitz-player':''}" data-player="${slot}" style="--player:${COLORS[slot]};--character-color:${colors[0]}">
+    <article class="player${blitz?' blitz-player':''}" data-player="${slot}" data-board-theme="${id}" style="--player:${COLORS[slot]};${boardThemeStyle(id)}">
       <header class="player-banner">
         <div class="hud-portrait" data-theme="${characterVisuals[id]?.theme ?? ''}">${portraitMarkup(id)}</div>
         <div class="player-profile"><div class="player-head"><span class="player-tag">J${slot+1}</span><h2></h2>
@@ -121,6 +100,8 @@ export function mountArena(root: HTMLElement, roster: readonly Participant[], bl
           ${blitz ? '<div class="blitz-trash"><span>BASURA</span>' : ''}<div class="garbage" aria-label="Basura pendiente"><div></div></div><strong class="incoming">0</strong>${blitz ? '</div>' : ''}</div>
         <div class="well">
           <canvas width="${WIDTH*CELL}" height="${HEIGHT*CELL}" class="board" aria-label="Tablero del jugador ${slot+1}"></canvas>
+          <div class="theme-perimeter" aria-hidden="true"></div>
+          <div class="theme-lock" aria-hidden="true"></div>${'<div class="theme-clear" aria-hidden="true"></div>'.repeat(4)}
           <canvas width="${WIDTH*CELL}" height="${HEIGHT*CELL}" class="forecast" aria-hidden="true"></canvas>
           <canvas width="${WIDTH*CELL}" height="${HEIGHT*CELL}" class="spawn-guide" aria-hidden="true"></canvas>
           <div class="projection" hidden><strong></strong></div>
@@ -178,21 +159,7 @@ class Arena {
       const node = by(root,`[data-player="${slot}"]`)
       const canvas = by<HTMLCanvasElement>(node,'.board')
       const ctx = canvas.getContext('2d',{alpha:false})!
-      const grid = document.createElement('canvas')
-      grid.width = canvas.width
-      grid.height = canvas.height
-      const bg = grid.getContext('2d')!
-      bg.fillStyle = '#0d121d'
-      bg.fillRect(0,0,grid.width,grid.height)
-      bg.fillStyle = '#172339'
-      bg.fillRect(0,0,grid.width,HIDDEN*CELL)
-      bg.strokeStyle = '#1c2637'
-      bg.beginPath()
-      for (let x = 1; x < WIDTH; x++) { bg.moveTo(x*CELL+0.5,0); bg.lineTo(x*CELL+0.5,grid.height) }
-      for (let y = 1; y < HEIGHT; y++) { bg.moveTo(0,y*CELL+0.5); bg.lineTo(grid.width,y*CELL+0.5) }
-      bg.stroke()
-      bg.fillStyle = '#586b88'
-      bg.fillRect(0,HIDDEN*CELL,grid.width,1)
+      const grid = boardBackground(characters[slot],canvas.width,canvas.height,CELL,HIDDEN)
       const stack = document.createElement('canvas')
       stack.width = grid.width
       stack.height = grid.height
@@ -209,6 +176,9 @@ class Arena {
         zone:by(node,'.zone-label strong'),lines:by(node,'.lines'),sent:by(node,'.sent'),effect:by(node,'.effect'),
         forecast:by<HTMLCanvasElement>(node,'.forecast').getContext('2d')!,
         marker:by(node,'.projection'),markerLabel:by(node,'.projection strong'),fx:by(node,'.board-fx'),
+        lockFx:by(node,'.theme-lock'),clearFx:[...node.querySelectorAll<HTMLElement>('.theme-clear')],
+        footprint:{left:0,right:0,top:HEIGHT-1,bottom:HEIGHT-1},flashLock:null as Animation|null,
+        flashClear:[] as Animation[], paintedRows:new Uint16Array(HEIGHT), projectedRows:new Uint16Array(HEIGHT),
         well:by(node,'.well'),zoneBadge:by(node,'.zone-badge'),
         zoneResult:by(node,'.zone-result'),resultUntil:0,standHud:root.querySelector<HTMLElement>(`.stand-hud[data-slot="${slot}"]`),standKey:'',
         guide:by<HTMLCanvasElement>(node,'.spawn-guide').getContext('2d')!,
@@ -297,24 +267,20 @@ class Arena {
     const origin = this.views[from]
     const victim = this.views[to]
     this.cinematics.delivered(origin.node,victim.node,tick)
-    if (!this.attackAnimations || this.layer.closest('.reduced') || this.reduced.matches) {
-      arrive()
-      return
-    }
     const theme = characterVisuals[origin.portrait.id]?.theme
-    if (variesByStrike(theme)) {
+    const simple = () => !this.attackAnimations || !!this.layer.closest('.reduced') || this.reduced.matches
+    if (!simple() && variesByStrike(theme)) {
       // Incoming events can precede the caster's clear within the same simulation tick.
       requestAnimationFrame(()=>{
         if (!this.layer.isConnected) return
-        if (this.reduced.matches || this.layer.closest('.reduced')) arrive()
-        else this.animateAttack(origin,victim,theme,tick,arrive,secondary)
+        this.animateAttack(origin,victim,theme,tick,arrive,secondary,simple())
       })
-    } else this.animateAttack(origin,victim,theme,tick,arrive,secondary)
+    } else this.animateAttack(origin,victim,theme,tick,arrive,secondary,simple())
   }
 
   private animateAttack(origin:Arena['views'][number],victim:Arena['views'][number],
     theme:CharacterVisual['theme']|undefined,
-    tick:number,arrive:()=>void,secondary:boolean) {
+    tick:number,arrive:()=>void,secondary:boolean,simple:boolean) {
     const electric = theme==='electric'
     const cosmic = theme==='cosmic'
     const fire = theme==='fire'
@@ -328,35 +294,49 @@ class Arena {
     }
     const start = anchor(origin)
     const end = anchor(victim)
-    const direction = Math.sign(end.left-start.left) || 1
-    const x = (direction>0 ? start.right : start.left)-bounds.left
-    const y = Math.max(18,Math.min(start.top,end.top)-bounds.top-12)
-    const dx = (direction>0 ? end.left : end.right)-bounds.left-x
+    const horizontal = start.right<=end.left || end.right<=start.left
+    const rightward = start.left<end.left
+    const downward = start.top<end.top
+    const lane = secondary ? 17 : rightward ? 12 : 5
+    const bias = downward ? .46 : .54
+    const x = (horizontal ? rightward ? start.right : start.left : start.left+start.width*bias)-bounds.left
+    const y = horizontal ? Math.max(18,start.top-bounds.top-lane) : (downward ? start.bottom : start.top)-bounds.top
+    const dx = (horizontal ? rightward ? end.left : end.right : end.left+end.width*bias)-bounds.left-x
+    const dy = (horizontal ? Math.max(18,end.top-bounds.top-lane) : (downward ? end.top : end.bottom)-bounds.top)-y
     const arc = Math.min(variation==='tetris'?34:16,Math.abs(dx)*.10,y-8)*(secondary ? -1 : 1)
     const projectile = document.createElement('span')
     projectile.className = 'projectile'
     if (secondary) projectile.dataset.secondary = 'true'
-    if (theme) projectile.classList.add(`projectile-${theme}`)
-    if (variesByStrike(theme)) projectile.dataset.strike = variation ?? 'simple'
+    if (simple) projectile.classList.add('projectile-direction')
+    else if (theme) projectile.classList.add(`projectile-${theme}`)
+    if (!simple && variesByStrike(theme)) projectile.dataset.strike = variation ?? 'simple'
     projectile.dataset.from = origin.node.dataset.player
     projectile.dataset.to = victim.node.dataset.player
     projectile.style.left = x+'px'
     projectile.style.top = y+'px'
-    projectile.style.setProperty('--shot',kinetic?'#ff65b9':fire?'#ff702c':lunar?'#bd8bff':cosmic?'#ce9dff':theme==='digital'?'#30f5df':theme==='frost'?'#9cdeff':
-      electric ? '#ffd345' : COLORS[Number(origin.node.dataset.player)])
-    projectile.style.setProperty('--shot-accent',CHARACTERS[origin.portrait.id].colors[1])
-    projectile.style.setProperty('--bearing',Math.atan2(0,dx)+'rad')
+    const [primary,accent] = CHARACTERS[origin.portrait.id].colors
+    projectile.style.setProperty('--shot',primary)
+    projectile.style.setProperty('--shot-accent',accent)
+    projectile.style.setProperty('--bearing',Math.atan2(dy,dx)+'rad')
     this.layer.append(projectile)
+    const distance = Math.hypot(dx,dy)
+    const duration = Math.min(490,(kinetic?250:fire?345:310)+distance*.12)
+    if (simple) {
+      projectile.style.width = Math.max(12,distance)+'px'
+      window.setTimeout(()=>projectile.remove(),duration)
+      arrive()
+      return
+    }
     const flight = projectile.animate(variation==='spin' ? [
       {transform:'translate(0,0) scale(.6)',opacity:.55},
-      {transform:`translate(${dx*.28}px,${-arc}px) rotate(160deg)`,opacity:1,offset:.3},
-      {transform:`translate(${dx*.67}px,${arc*.30}px) rotate(285deg)`,opacity:1,offset:.67},
-      {transform:`translate(${dx}px,0) rotate(360deg) scale(1.1)`,opacity:1},
+      {transform:`translate(${dx*.28}px,${dy*.28-arc}px) rotate(160deg)`,opacity:1,offset:.3},
+      {transform:`translate(${dx*.67}px,${dy*.67+arc*.30}px) rotate(285deg)`,opacity:1,offset:.67},
+      {transform:`translate(${dx}px,${dy}px) rotate(360deg) scale(1.1)`,opacity:1},
     ] : [
       {transform:'translate(0,0) scale(.65)',opacity:.48},
-      {transform:`translate(${dx*.48}px,${-arc}px)`,opacity:1,offset:.46},
-      {transform:`translate(${dx}px,0) scale(1.15)`,opacity:1},
-    ],{duration:Math.min(490,(kinetic?250:fire?345:310)+Math.abs(dx)*.12),easing:'ease-out'})
+      {transform:`translate(${dx*.48}px,${dy*.48-arc}px)`,opacity:1,offset:.46},
+      {transform:`translate(${dx}px,${dy}px) scale(1.15)`,opacity:1},
+    ],{duration,easing:'ease-out'})
     const cosmicImpact = cosmic ? window.setTimeout(()=>{
       if (this.layer.isConnected && victim.node.dataset.featured!=='false' && !victim.node.classList.contains('dead')) {
         impactFeedback(victim.node,'cosmic')
@@ -451,8 +431,8 @@ class Arena {
     pulse.onfinish = pulse.oncancel = clear
   }
 
-  subtitle(i:number,text:string|undefined,timed:boolean,ended:boolean,zoneFinish:boolean) {
-    const {dialogue,portrait,node} = this.views[i]
+  subtitle(i:number,text:string|undefined,timed:boolean,ended:boolean,zoneFinish:boolean,match:Match) {
+    const {dialogue,portrait} = this.views[i]
     if (!text) {
       dialogue.hide(ended)
       this.clearBlitzSubtitle(i)
@@ -461,7 +441,8 @@ class Arena {
     const accent = zoneFinish ? this.cinematics.accent(portrait.id) : undefined
     dialogue.slot.toggleAttribute('data-cinematic-line',!!accent)
     if (accent) dialogue.slot.style.setProperty('--scene-color',accent)
-    const callout = node.dataset.featured==='true' && !!this.root.querySelector('.blitz-subtitle-layer') &&
+    const callout = match instanceof BlitzMatch && match.sides.some(side=>side.active===i) &&
+      !!this.root.querySelector('.blitz-subtitle-layer') &&
       matchMedia('(min-width:1500px) and (min-height:600px)').matches
     if (callout) {
       dialogue.hide(false)
@@ -516,6 +497,9 @@ class Arena {
 
   note(i: number, type: string, detail: string|undefined, now: number) {
     const view = this.views[i]
+    const clears = CLEAR_LINES[type] ??
+      (/^(?:tSingle|tDouble|tTriple|mini|spin[LJSZ])$/.test(type) ? Number(detail) : 0)
+    if (type==='lock' || clears>0) this.themeFeedback(view,clears)
     const teamView = view.team===undefined ? undefined : this.teams[view.team]
     if (teamView && type==='blitzChallenge') {
       const step = detail==='completo' ? 2 : 1
@@ -577,6 +561,41 @@ class Arena {
     requestAnimationFrame(() => { if (view.effect.textContent) view.effect.classList.add('flash') })
   }
 
+  private themeFeedback(view:Arena['views'][number],lines:number) {
+    if (this.reduced.matches || this.root.closest('.reduced') || view.node.dataset.featured==='false' ||
+        view.node.classList.contains('dead')) return
+    const {left,right,top,bottom} = view.footprint
+    if (lines) {
+      const rows: number[] = []
+      for (let y=HIDDEN;y<HEIGHT;y++) {
+        if (view.projectedRows[y] && (view.paintedRows[y] | view.projectedRows[y])===FULL_ROW) rows.push(y)
+      }
+      // Remote snapshots can skip a landing. Show a perimeter sweep if the last
+      // image cannot identify the cleared cells.
+      if (rows.length!==lines) rows.splice(0,rows.length,HIDDEN-1)
+      for (const animation of view.flashClear) animation.cancel()
+      view.flashClear = rows.map((row,i)=>{
+        const effect = view.clearFx[i]
+        effect.style.top = row/HEIGHT*100+'%'
+        effect.style.height = 100/HEIGHT+'%'
+        return effect.animate([
+          {opacity:.25,transform:'var(--clear-in, scaleX(.07))'},{opacity:.64,transform:'scaleX(1)',offset:.43},
+          {opacity:0,transform:'scaleX(1.06)'},
+        ],{duration:330,easing:'ease-out'})
+      })
+      return
+    }
+    view.lockFx.style.left = left/WIDTH*100+'%'
+    view.lockFx.style.top = top/HEIGHT*100+'%'
+    view.lockFx.style.width = (right-left+1)/WIDTH*100+'%'
+    view.lockFx.style.height = (bottom-top+1)/HEIGHT*100+'%'
+    view.flashLock?.cancel()
+    view.flashLock = view.lockFx.animate([
+      {opacity:.75,transform:'var(--lock-in, scale(.88))'},{opacity:.5,transform:'scale(1.04)',offset:.28},
+      {opacity:0,transform:'var(--lock-out, scale(1.15))'},
+    ],{duration:190,easing:'ease-out'})
+  }
+
   private field(view: Arena['views'][number], p: Player) {
     const piece = p.active
     const pos = [p.revision,piece.kind,piece.rotation,piece.x,piece.y,p.dead].join(',')
@@ -585,27 +604,34 @@ class Arena {
     if (view.revision !== p.revision) {
       view.revision = p.revision
       view.stackCtx.drawImage(view.grid,0,0)
+      view.paintedRows.fill(0)
       for (let y = 0; y < HEIGHT; y++) for (let x = 0; x < WIDTH; x++) {
         const kind = p.board[y][x]
-        if (kind) square(view.stackCtx,x*CELL,y*CELL,CELL,PIECES[kind])
-        if (kind==='foundation') {
-          const ctx = view.stackCtx
-          ctx.strokeStyle = '#dec2ff'
-          ctx.beginPath()
-          ctx.moveTo(x*CELL+6,y*CELL+CELL-5)
-          ctx.lineTo(x*CELL+CELL-5,y*CELL+6)
-          ctx.stroke()
+        if (kind) {
+          view.paintedRows[y] |= 1<<x
+          boardTile(view.stackCtx,view.portrait.id,kind,x*CELL,y*CELL,CELL)
         }
       }
     }
     view.ctx.drawImage(view.stack,0,0)
     if (p.dead) return
     const drop = landing(p.board,piece)
+    view.projectedRows.fill(0)
+    const footprint = view.footprint
+    footprint.left = WIDTH
+    footprint.right = 0
+    footprint.top = HEIGHT
+    footprint.bottom = 0
     for (const [x,y] of SHAPES[piece.kind][piece.rotation]) {
       const px = (piece.x+x)*CELL
       const py = (piece.y+y)*CELL
-      if (drop) square(view.ctx,px,py+drop*CELL,CELL,PIECES[piece.kind],true)
-      square(view.ctx,px,py,CELL,PIECES[piece.kind])
+      footprint.left = Math.min(footprint.left,piece.x+x)
+      footprint.right = Math.max(footprint.right,piece.x+x)
+      footprint.top = Math.min(footprint.top,piece.y+y+drop)
+      footprint.bottom = Math.max(footprint.bottom,piece.y+y+drop)
+      view.projectedRows[piece.y+y+drop] |= 1<<(piece.x+x)
+      if (drop) boardTile(view.ctx,view.portrait.id,piece.kind,px,py+drop*CELL,CELL,true)
+      boardTile(view.ctx,view.portrait.id,piece.kind,px,py,CELL)
     }
   }
 
@@ -814,8 +840,8 @@ class Arena {
       const signature = [p.hold,...p.next].join(',')
       if (view.signature !== signature) {
         view.signature = signature
-        preview(view.hold,[p.hold])
-        preview(view.next,p.next,NEXT_CELL,NEXT_GAP)
+        preview(view.hold,view.portrait.id,[p.hold])
+        preview(view.next,view.portrait.id,p.next,NEXT_CELL,NEXT_GAP)
       }
       if (view.effect.textContent && match.now >= view.flashUntil) view.effect.textContent = ''
       if (!view.impact.hidden && (p.dead || match.now>=view.impactUntil)) view.impact.hidden = true
